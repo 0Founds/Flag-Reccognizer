@@ -10,8 +10,8 @@ com imagens e nomes de domínio público retirados de
 
 ## Como funciona
 
-1. `grim` (Wayland) ou `maim`/`scrot`/`import` (X11) tiram um screenshot de
-   todo o ecrã.
+1. O programa captura um screenshot de todo o ecrã usando a API nativa do
+   Windows (GDI, `BitBlt`) — não precisa de nenhuma ferramenta externa.
 2. O programa abre uma janela (OpenCV) e deixas-te arrastar um retângulo à
    volta da bandeira.
 3. Essa seleção é comparada com as 255 bandeiras de referência: para cada
@@ -25,58 +25,46 @@ da bandeira e algum fundo atrás dela), mas tem limites, ver abaixo.
 
 ## Dependências
 
-- CMake ≥ 3.10, um compilador C++17
-- OpenCV (módulos core, imgproc, imgcodecs, **highgui** — este último
-  precisa de suporte GTK ou Qt para a janela de seleção funcionar)
-- Uma ferramenta de screenshot para o teu *display server*:
-  - **Wayland**: `grim` — confirmado a funcionar no **niri**, e também em
-    Sway, Hyprland, River, Wayfire (qualquer compositor com o protocolo
-    `zwlr_screencopy_manager_v1`)
-  - **X11**: `maim`, `scrot`, ou `import` (ImageMagick) — o programa tenta
-    por esta ordem
+- CMake ≥ 3.10
+- Visual Studio 2019 ou 2022 (com o workload "Desktop development with C++"),
+  ou o compilador MSVC sozinho com as *Build Tools for Visual Studio*
+- OpenCV (módulos core, imgproc, imgcodecs, **highgui**), instalado via
+  [vcpkg](https://github.com/microsoft/vcpkg)
+- Não é preciso nenhuma ferramenta de screenshot externa — a captura é feita
+  diretamente pelo programa através da API do Windows
 
-### CachyOS / Arch (pacman)
+### Instalar o OpenCV com vcpkg
 
-```sh
-sudo pacman -S cmake opencv grim          # Wayland/niri
-# ou, em X11:
-sudo pacman -S cmake opencv maim
+```powershell
+git clone https://github.com/microsoft/vcpkg.git
+cd vcpkg
+.\bootstrap-vcpkg.bat
+.\vcpkg install opencv:x64-windows
 ```
 
-(O pacote `opencv` do Arch já vem com o módulo `highgui`; se a janela de
-seleção não aparecer, confirma com `pacman -Qi opencv` se tens suporte GTK.)
-
-### Void Linux (xbps)
-
-```sh
-sudo xbps-install -S cmake opencv opencv-devel grim   # ou maim/scrot em X11
-```
-
-### Gentoo (portage)
-
-```sh
-sudo emerge media-libs/opencv media-gfx/grim
-```
-
-Nomes de pacotes podem variar um pouco entre versões/repos — se algum não
-existir, procura com `xbps-query -Rs <nome>` / `emerge --search <nome>` /
-`pacman -Ss <nome>`.
+(Se preferires, também podes instalar um pacote OpenCV pré-compilado, mas o
+vcpkg garante que o `highgui` vem com suporte de janela já ativo.)
 
 ## Compilar
 
-```sh
-mkdir build && cd build
-cmake ..
-make
+Num **Developer PowerShell for VS** (ou com o `vcpkg` integrado):
+
+```powershell
+mkdir build
+cd build
+cmake .. -DCMAKE_TOOLCHAIN_FILE=C:/caminho/para/vcpkg/scripts/buildsystems/vcpkg.cmake
+cmake --build . --config Release
 ```
 
-Isto também copia a pasta `data/` para dentro de `build/`, por isso já
+Ajusta `C:/caminho/para/vcpkg` ao local onde clonaste o vcpkg.
+
+Isto também copia a pasta `data/` para dentro de `build/Release/`, por isso já
 podes correr diretamente de lá.
 
 ## Usar
 
-```sh
-./flag_recognizer
+```powershell
+.\flag_recognizer.exe
 ```
 
 Tira o screenshot, abre a janela de seleção (arrasta um retângulo à volta
@@ -84,11 +72,11 @@ da bandeira e carrega ENTER), e imprime o país.
 
 Outras opções úteis:
 
-```sh
-./flag_recognizer --image foto.png        # usa um ficheiro em vez de screenshot
-./flag_recognizer --image foto.png --no-select   # usa a imagem toda, sem seleção
-./flag_recognizer --list                  # lista quantas bandeiras há na base de dados
-./flag_recognizer --help                  # todas as opções
+```powershell
+.\flag_recognizer.exe --image foto.png        # usa um ficheiro em vez de screenshot
+.\flag_recognizer.exe --image foto.png --no-select   # usa a imagem toda, sem seleção
+.\flag_recognizer.exe --list                  # lista quantas bandeiras há na base de dados
+.\flag_recognizer.exe --help                  # todas as opções
 ```
 
 ## Limitações conhecidas
@@ -101,6 +89,10 @@ Outras opções úteis:
 - **Fundo muito "ocupado" à volta da bandeira** (ex: muitas outras cores
   fortes bem perto dela) pode baixar a pontuação correta. Uma seleção mais
   apertada à volta da bandeira ajuda.
+- Em sistemas com **escalonamento de ecrã (DPI scaling)** ativado no Windows,
+  a captura pode sair com uma resolução diferente da esperada — se notares
+  isso, experimenta desativar o escalonamento para a aplicação (Propriedades
+  do `.exe` → Compatibilidade → Alterar definições de PPP elevado).
 - Se quiseres **melhorar a precisão**, as próximas ideias que valem a pena
   tentar, por ordem de esforço: (1) deteção de contornos/formas internas
   (ex: estrelas, cruzes, brasões) em vez de só cor; (2) *feature matching*
